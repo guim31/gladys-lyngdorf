@@ -202,6 +202,7 @@ test('connection lost and restored: reconnection, badge, scene events, one log l
       () => gladys.fake.transports.some((t) => t.transport === 'unreachable'),
       'the unreachable badge',
     );
+    assert.equal(gladys.fake.connectionStatus.connected, false);
     await until(
       () =>
         gladys.fake.sceneEvents.some(

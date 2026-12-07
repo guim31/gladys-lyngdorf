@@ -202,6 +202,9 @@ export function createApp(gladys, options = {}) {
       gladys.setConnectionStatus(true).catch(() => {});
     } else {
       log.info(`Connection to the amplifier lost (${where})`);
+      gladys
+        .setConnectionStatus(false, localized(STATUS.unreachable, ctx.config.host, ctx.config.port))
+        .catch(() => {});
       timers.clearTimeout(ctx.lostTimer);
       ctx.lostTimer = later(() => {
         ctx.lostTimer = undefined;
