@@ -1,67 +1,98 @@
-# Template de démonstration
+# Lyngdorf
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Pilotez un processeur ou un amplificateur Lyngdorf depuis Gladys, sur votre réseau local :
+marche, volume, sourdine, source, voicing, position RoomPerfect, et zone B des processeurs MP.
+L'intégration garde une connexion ouverte avec l'amplificateur (port TCP 84, le protocole de
+commande documenté par Lyngdorf) : un changement fait à la télécommande apparaît aussitôt dans
+Gladys.
+
+> **Développée sans le matériel : vos retours sont les bienvenus.** L'intégration suit les
+> manuels « External Control » de chaque modèle et a été testée face à un amplificateur simulé.
+> Si quelque chose se comporte autrement chez vous, dites-le sur le forum Gladys ou dans une
+> issue GitHub.
 
 ## Ce que vous obtenez
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+| Modèle                                                  | Appareils dans Gladys   |
+| ------------------------------------------------------- | ----------------------- |
+| MP-40, MP-50, MP-60 (et Steinway Lyngdorf P100/200/300) | Zone principale, zone B |
+| TDAI-1120, TDAI-3400                                    | Zone principale         |
+| TDAI-2170 (via une passerelle série-IP)                 | Zone principale         |
+
+Chaque zone a :
+
+- **Marche** (allumé / veille) ;
+- **Volume (dB)**, de -80 dB jusqu'au volume maximal de la configuration ;
+- **Sourdine** ;
+- **Source**, la liste lue sur l'amplificateur (les noms donnés aux entrées) ;
+- zone principale seulement : **Voicing**, **Position RoomPerfect**, **Mode audio** (MP) et
+  **Format audio** (ce que joue l'amplificateur, MP et TDAI-1120/3400).
+
+Les listes sont relues à chaque allumage de l'amplificateur : une source ajoutée ou renommée
+apparaît sans rien faire (pas de mise à jour de l'appareil).
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
-
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+1. Sur l'amplificateur, gardez la **veille réseau** (pas la veille profonde : en veille profonde,
+   l'amplificateur quitte le réseau et ne peut plus être allumé à distance). Notez son adresse IP
+   (touche INFO de la télécommande) et fixez-la dans votre box.
+2. Dans Gladys, ouvrez l'intégration, saisissez l'**adresse IP**, choisissez le **modèle** et le
+   **volume maximal (dB)** : Gladys ne règle jamais un volume plus fort, et le curseur du volume
+   s'arrête là. Par défaut, -10 dB.
+3. Le **port TCP** reste 84, sauf pour un TDAI-2170 derrière une passerelle série-IP (le
+   TDAI-2170 n'a qu'un port série ; réglez la passerelle en 115200 bauds, 8N1, TCP brut).
+4. Choisissez la **langue** des noms des fonctionnalités (fixés à l'ajout d'un appareil).
+5. Ouvrez **Découverte**, ajoutez la zone principale (et la zone B si vous l'utilisez).
 
 ## Actions
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+**Tester la connexion** vérifie que l'amplificateur répond et affiche son modèle, son nombre de
+sources et s'il est allumé.
 
 ## Scènes
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+Actions :
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+- **Lyngdorf : écouter une source** : allume la zone si besoin, attend qu'elle soit allumée,
+  choisit la source **par son nom** (sans tenir compte des majuscules), puis règle le volume si
+  vous en donnez un. Sorties : la source et le volume, pour les actions suivantes de la scène.
+- **Lyngdorf : changer le volume** : monte ou baisse le volume de quelques dB (par ex. -6 quand on
+  sonne à la porte), dans la limite du volume maximal.
+
+Déclencheur :
+
+- **Lyngdorf : connexion perdue ou rétablie** : l'amplificateur a quitté le réseau depuis une
+  minute (`lost`), ou il est revenu (`restored`). La veille profonde retire l'amplificateur du
+  réseau : elle le déclenche aussi.
+
+Marche, volume, source et les autres fonctionnalités se règlent et se testent aussi dans les
+scènes comme pour tout appareil Gladys.
 
 ## Tableau de bord
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le widget **Ampli Lyngdorf** affiche une zone : le volume en direct, la marche, la source, le
+voicing et la position RoomPerfect, avec quatre boutons : marche, volume moins, volume plus (par
+pas de 1, 2, 3 ou 5 dB) et sourdine. Chaque bloc peut être masqué dans les réglages du widget. Le
+widget d'appareil habituel de Gladys fonctionne aussi.
+
+## Limites
+
+- **En veille, l'amplificateur ignore presque toutes les commandes** (mesuré sur un P200 :
+  volume, sourdine, voicing…). Gladys les refuse donc avec un message, et n'envoie que l'allumage
+  et la source (qui réveille un MP). Allumez d'abord la zone, ou utilisez l'action de scène
+  « écouter une source ».
+- Le volume peut être plafonné plus bas par le réglage « volume maximal » de l'amplificateur.
+- L'amplificateur signale les changements de volume au plus toutes les 100 ms.
+- Un amplificateur par intégration.
+- Le TDAI-2170 demande une passerelle série-IP, et n'a pas de format audio.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **« Pas de réponse de l'amplificateur »** : vérifiez l'adresse IP, que l'amplificateur est en
+  veille réseau (pas en veille profonde) et que rien ne bloque le port TCP 84. Si une autre
+  application pilote aussi l'amplificateur par le réseau, essayez de la fermer.
+- **Une commande échoue « en veille »** : allumez d'abord la zone.
+- **Une source manque** : elle est peut-être masquée ou désactivée dans le menu de
+  l'amplificateur ; la liste est relue au prochain allumage.
+- Pour plus de détails, réglez `LOG_LEVEL=debug` sur l'intégration : chaque ligne reçue est
+  journalisée.

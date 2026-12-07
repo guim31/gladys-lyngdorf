@@ -30,6 +30,12 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data` and handles no secret: its configuration (the IP
+address and port of the amplifier, the model, the maximum volume, a language) is kept by Gladys.
+It opens one plain TCP connection, on the local network, to the address configured (port 84 by
+default): the Lyngdorf control protocol has no authentication nor encryption, so anyone on the
+same network can control the amplifier the same way. It makes no Internet request.
+
 Out of scope: Gladys Assistant itself (see its
-[security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+[security policy](https://github.com/GladysAssistant/Gladys/security/policy)), and the
+amplifier and its firmware.

@@ -178,10 +178,9 @@ export function createApp(gladys, options = {}) {
       schedulePublishDevices();
     });
     amp.on('line', (line, event) => {
-      if (!event) {
-        log.debug(`Ignored line: ${line}`);
-      }
+      log.debug(`< ${line}${event ? '' : ' (ignored)'}`);
     });
+    amp.on('sent', (lines) => log.debug(`> ${lines.join(' ')}`));
     ctx.statesTimer = timers.setInterval(() => publishLater(), timings.statesMs);
     amp.start();
   }

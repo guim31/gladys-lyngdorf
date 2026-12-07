@@ -160,3 +160,24 @@ test('the guard catches a missing language, an empty text and the polite German 
     'manifest.scene_actions[0].fields[1].placeholder has [en,fr,es], expected exactly [en,fr,de,es]',
   ]);
 });
+
+test('the four docs have the same sections, and enough text', async () => {
+  const sections = {};
+  for (const lang of LANGS) {
+    const text = await readFile(new URL(`../docs/${lang}.md`, import.meta.url), 'utf8');
+    assert.ok(text.length >= 300, `docs/${lang}.md is too short`);
+    sections[lang] = text.split('\n').filter((line) => /^#{1,3} /.test(line)).length;
+    assert.match(
+      text,
+      /(hardware|matériel|Hardware|hardware)/,
+      `docs/${lang}.md: developed without the hardware`,
+    );
+  }
+  for (const lang of LANGS) {
+    assert.equal(
+      sections[lang],
+      sections.en,
+      `docs/${lang}.md has ${sections[lang]} headings, en ${sections.en}`,
+    );
+  }
+});
