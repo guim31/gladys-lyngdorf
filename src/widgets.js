@@ -8,6 +8,7 @@
 import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
 import { FEATURES, currentName, deviceName, idsOf, zoneOf } from './devices.js';
 import { failureOf } from './errors.js';
+import { AmpError } from './lyngdorf/amplifier.js';
 import { TOAST, WIDGET_TEXT, localized, t } from './i18n.js';
 import { LISTS } from './lyngdorf/protocol.js';
 
@@ -100,7 +101,9 @@ export function widgetContent(app, { settings = {}, language = 'en' } = {}) {
       action: { key: on ? 'power_off' : 'power_on' },
     });
   }
-  if (!hidden.has('volume_buttons')) {
+  // In standby the amplifier ignores volume and mute: power only.
+  const standby = state.power === false;
+  if (!hidden.has('volume_buttons') && !standby) {
     components.push(
       {
         type: 'button',
@@ -118,7 +121,7 @@ export function widgetContent(app, { settings = {}, language = 'en' } = {}) {
       },
     );
   }
-  if (!hidden.has('mute_button')) {
+  if (!hidden.has('mute_button') && !standby) {
     const muted = state.mute === true;
     components.push({
       type: 'button',
@@ -154,7 +157,7 @@ export function widgetAction(app, actionKey, params, { settings = {} } = {}) {
         app.confirmLater(zone, FEATURES.MUTE);
         return localized(actionKey === 'mute' ? TOAST.muted : TOAST.unmuted);
       default:
-        throw new Error(`Unknown widget action ${actionKey}`);
+        throw new AmpError('invalid');
     }
   } catch (err) {
     throw failureOf(err);

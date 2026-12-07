@@ -76,7 +76,7 @@ export class Amplifier extends EventEmitter {
       host,
       port,
       eol: this.dialect.eol,
-      liveness: () => this.dialect.liveness(),
+      liveness: () => [...this.dialect.init(), this.dialect.liveness()],
       connect,
       timers,
       timings: timings.connection,
@@ -209,8 +209,15 @@ export class Amplifier extends EventEmitter {
       case 'entry': {
         // MP: `!SRC(n)"Name"` lists an entry while a list is being read,
         // reports the current one otherwise.
+        // The lists come in increasing numbers: an entry that does not
+        // follow the last one is a push of the current entry in between.
         const collector = this.collectors.get(listKey(event.list, event.zone));
-        if (collector && collector.items.length < collector.expected) {
+        const last = collector?.items.at(-1);
+        if (
+          collector &&
+          collector.items.length < collector.expected &&
+          (last === undefined || event.index > last.index)
+        ) {
           return this.addItem(event.list, event.zone, event.index, event.name);
         }
         return this.setZone(event.zone, event.list, event.index);
@@ -227,13 +234,27 @@ export class Amplifier extends EventEmitter {
     if (!state || state[key] === value) {
       return;
     }
+    if (key === 'mute' && this.dialect.muteUnreliableInStandby && state.power === false) {
+      // Read as on whenever the zone is in standby: not a real state.
+      return;
+    }
     const before = state[key];
     state[key] = value;
+    if (key === 'power' && value === false && this.dialect.muteUnreliableInStandby) {
+      state.mute = undefined;
+    }
     this.emit('state', zone, key);
-    if (zone === ZONES.MAIN && key === 'power' && value === true && before === false) {
-      // "The installer might add or remove focus positions at any time:
-      // update the list at least on every boot-up."
-      this.later(() => this.refreshLists(), this.timings.listsAfterPowerOnMs);
+    if (key === 'power' && value === true && before === false) {
+      if (zone === ZONES.MAIN) {
+        // "The installer might add or remove focus positions at any time:
+        // update the list at least on every boot-up."
+        this.later(() => this.refreshLists(), this.timings.listsAfterPowerOnMs);
+      } else {
+        this.later(
+          () => this.connection.send(this.dialect.query('mute', zone)),
+          this.timings.listsAfterPowerOnMs,
+        );
+      }
     }
   }
 
@@ -267,8 +288,6 @@ export class Amplifier extends EventEmitter {
     if (collector) {
       if (!collector.items.some((item) => item.index === index)) {
         collector.items.push({ index, name: label });
-      } else {
-        collector.expected -= 1;
       }
       if (collector.items.length >= collector.expected) {
         this.timers.clearTimeout(collector.timer);
@@ -309,6 +328,10 @@ export class Amplifier extends EventEmitter {
     }
     this.lists[key] = named;
     this.emit('lists', list, zone);
+    if (this.dialect.ambiguousLists) {
+      // A push of the current entry may have been mistaken for an entry.
+      this.connection.send(this.dialect.query(list, zone));
+    }
   }
 
   /** The entries of a list, [] when not read (yet) or not on this model. */
@@ -405,7 +428,12 @@ export class Amplifier extends EventEmitter {
     if (!this.listOf(list, zone).some((item) => item.index === index)) {
       throw new AmpError('unknown_option');
     }
-    if (!(list === LISTS.SOURCE && this.dialect.sourceWakes)) {
+    const wakes =
+      list === LISTS.SOURCE &&
+      this.dialect.sourceWakes &&
+      // Zone B wakes only when the main zone is on (P200, measured).
+      (zone === ZONES.MAIN || this.zones.main.power === true);
+    if (!wakes) {
       this.requireOn(zone);
     }
     this.write(this.dialect.select(list, zone, index), this.dialect.query(list, zone));

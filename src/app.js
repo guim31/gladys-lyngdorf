@@ -32,6 +32,11 @@ export const APP_TIMINGS = Object.freeze({
   statesMs: 10 * 60_000,
   /** Unchanged values re-sent once this old (Gladys flags 48 h without value). */
   heartbeatMs: 6 * 3_600_000,
+  /** Pushes coalesced before a widget nudge; the core keeps 1 nudge per 10 s. */
+  widgetDebounceMs: 500,
+  widgetMinIntervalMs: 10_000,
+  /** Volume pushes (every 100 ms while turning the knob) published at most this often. */
+  volumeThrottleMs: 500,
   /** A connection lost for this long fires `connection_changed` (lost). */
   lostMs: 60_000,
 });
@@ -54,6 +59,9 @@ export function createApp(gladys, options = {}) {
     devicesTimer: undefined,
     statesTimer: undefined,
     pending: new Set(),
+    widgetTimer: undefined,
+    widgetLastAt: undefined,
+    volumeTimers: new Map(),
     /** How long play_source waits for a zone to wake up (tests shorten it). */
     powerOnWaitMs: options.powerOnWaitMs,
   };
@@ -88,8 +96,10 @@ export function createApp(gladys, options = {}) {
   }
 
   /** Publishes the changed states of the zones whose device the user added. */
-  async function publishStates(zones = ctx.amp?.dialect.zones ?? []) {
-    if (!ctx.amp) {
+  async function publishStates(zones = ctx.amp?.dialect.zones ?? [], { live = false } = {}) {
+    // The periodic path (heartbeat included) stops while the amplifier is
+    // unreachable: Gladys then shows that the values are old.
+    if (!ctx.amp || (live && !ctx.amp.connected)) {
       return;
     }
     const created = createdIds();
@@ -121,7 +131,41 @@ export function createApp(gladys, options = {}) {
     }
   }
 
-  const refreshWidget = () => gladys.requestWidgetRefresh(WIDGET_KEY);
+  /**
+   * Widget nudge, debounced, and never closer than the core's window (it
+   * keeps the first nudge of each 10 s and drops the others): a trailing one
+   * goes out once the window is over.
+   */
+  function refreshWidget() {
+    if (ctx.widgetTimer) {
+      return;
+    }
+    const wait = Math.max(
+      timings.widgetDebounceMs,
+      ctx.widgetLastAt === undefined
+        ? 0
+        : ctx.widgetLastAt + timings.widgetMinIntervalMs - timers.now(),
+    );
+    ctx.widgetTimer = later(() => {
+      ctx.widgetTimer = undefined;
+      ctx.widgetLastAt = timers.now();
+      gladys.requestWidgetRefresh(WIDGET_KEY);
+    }, wait);
+  }
+
+  /** Volume pushes, coalesced per zone. */
+  function publishVolumeLater(zone) {
+    if (ctx.volumeTimers.has(zone)) {
+      return;
+    }
+    ctx.volumeTimers.set(
+      zone,
+      later(() => {
+        ctx.volumeTimers.delete(zone);
+        publishLater([zone]);
+      }, timings.volumeThrottleMs),
+    );
+  }
 
   // --- Amplifier lifecycle -----------------------------------------------------
 
@@ -133,6 +177,8 @@ export function createApp(gladys, options = {}) {
       timers.clearTimeout(timer);
     }
     ctx.pending.clear();
+    ctx.widgetTimer = undefined;
+    ctx.volumeTimers.clear();
     ctx.devicesTimer = undefined;
     ctx.lostTimer = undefined;
     ctx.statesTimer = undefined;
@@ -164,12 +210,18 @@ export function createApp(gladys, options = {}) {
     ctx.amp = amp;
     amp.on('connection', (connected) => onConnection(connected));
     amp.on('failure', (err, wasOpen) => onFailure(err, wasOpen));
-    amp.on('state', (zone) => {
+    amp.on('state', (zone, key) => {
+      if (key === 'volume') {
+        // The volume tile of the widget is live: no nudge.
+        publishVolumeLater(zone);
+        return;
+      }
       publishLater([zone]);
       refreshWidget();
     });
     amp.on('lists', (list, zone) => {
       schedulePublishDevices();
+      refreshWidget();
       // Names now resolve: the selects can be published.
       publishLater([zone]);
     });
@@ -181,7 +233,13 @@ export function createApp(gladys, options = {}) {
       log.debug(`< ${line}${event ? '' : ' (ignored)'}`);
     });
     amp.on('sent', (lines) => log.debug(`> ${lines.join(' ')}`));
-    ctx.statesTimer = timers.setInterval(() => publishLater(), timings.statesMs);
+    ctx.statesTimer = timers.setInterval(
+      () =>
+        publishStates(undefined, { live: true }).catch((err) =>
+          log.warn(`State publication failed: ${err.message}`),
+        ),
+      timings.statesMs,
+    );
     amp.start();
   }
 
@@ -202,6 +260,8 @@ export function createApp(gladys, options = {}) {
       gladys.setConnectionStatus(true).catch(() => {});
     } else {
       log.info(`Connection to the amplifier lost (${where})`);
+      // That line is the one of this failure: no warning at the next retry.
+      ctx.failureLogged = true;
       gladys
         .setConnectionStatus(false, localized(STATUS.unreachable, ctx.config.host, ctx.config.port))
         .catch(() => {});
@@ -286,7 +346,10 @@ export function createApp(gladys, options = {}) {
 
   async function setValue(device, feature, value) {
     const target = featureOf(gladys, feature.external_id);
-    const amp = requireAmp();
+    if (!ctx.amp) {
+      throw new Error(t(ERRORS.no_host, ctx.config.language));
+    }
+    const amp = ctx.amp;
     if (!target || !amp.hasZone(target.zone)) {
       throw new Error(`Unknown feature ${feature.external_id}`);
     }

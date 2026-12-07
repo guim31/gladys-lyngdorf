@@ -14,7 +14,8 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const MP_SOURCES = ['Blu-ray (UHD)', 'Apple TV', 'Spotify', 'Turntable', 'TV Sound'];
-const MP_ZONE_SOURCES = ['Follow Main', 'Spotify', 'Turntable'];
+// UTF-8 names (P200 measured: `!RPFOC(2)"FlyttetLæn"`).
+const MP_ZONE_SOURCES = ['Follow Main', 'Spotify', 'Turntable', 'Køkken radio'];
 // The examples of the MP-60 manual.
 const MP_VOICINGS = ['Neutral', 'Music', 'Music II', 'Relaxed', 'Tilt', 'Action', 'Action+Movie'];
 const MP_FOCUS = [
@@ -154,7 +155,7 @@ export async function startFakeLyngdorf({
 
   const write = (client, line) => {
     if (!fake.silent && !client.destroyed) {
-      client.write(`${line}${eol}`, 'latin1');
+      client.write(`${line}${eol}`, 'utf8');
     }
   };
   /** A status change: pushed to the clients that asked for it. */
@@ -401,6 +402,8 @@ export async function startFakeLyngdorf({
     }
   }
 
+  // "A bitmask… the rightmost bit in the string": `!RPSTATUS(00000101)`.
+  const bits = (mask, size) => mask.toString(2).padStart(size, '0');
   const bit = (mask, index) => Math.floor(mask / 2 ** index) % 2 === 1;
 
   function handle2170(client, word, args, query) {
@@ -422,9 +425,9 @@ export async function startFakeLyngdorf({
         SRC: [`!SRC(${s.src})`],
         VOI: [`!VOI(${s.voi})`],
         RP: [`!RP(${s.foc})`],
-        SRCENABLED: [`!SRCENABLED(${s.srcMask})`],
-        VOIENABLED: [`!VOIENABLED(${s.voiMask})`],
-        RPSTATUS: [`!RPSTATUS(${s.rpMask})`],
+        SRCENABLED: [`!SRCENABLED(${bits(s.srcMask, 18)})`],
+        VOIENABLED: [`!VOIENABLED(${bits(s.voiMask, 16)})`],
+        RPSTATUS: [`!RPSTATUS(${bits(s.rpMask, 8)})`],
       };
       return answers[word];
     }
@@ -518,7 +521,7 @@ export async function startFakeLyngdorf({
     client.verb = 0;
     client.sub = false;
     client.subVol = false;
-    client.setEncoding('latin1');
+    client.setEncoding('utf8');
     fake.clients.add(client);
     let buffer = '';
     client.on('data', (chunk) => {

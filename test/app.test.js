@@ -23,7 +23,7 @@ test('MP: the main zone and Zone B, their lists and states', async () => {
     );
     assert.deepEqual(
       world.feature('source', 'zone2').supported_options.map((o) => o.value),
-      ['Follow Main', 'Spotify', 'Turntable'],
+      ['Follow Main', 'Spotify', 'Turntable', 'Køkken radio'],
     );
     // Volume bounded by the cap of the configuration (-10 dB by default).
     assert.equal(world.feature('volume').min, -80);
@@ -305,7 +305,7 @@ test('a device added later gets every state at once, and the widget a refresh', 
     assert.equal(world.state('volume', 'zone2'), -40);
     assert.equal(world.state('power', 'zone2'), 1);
     assert.equal(world.state('volume'), undefined);
-    assert.ok(gladys.fake.widgetRefreshes.includes('amplifier'));
+    await until(() => gladys.fake.widgetRefreshes.includes('amplifier'), 'the widget refresh');
   } finally {
     await world.close();
   }

@@ -70,7 +70,11 @@ async function playSource(app, fields) {
     app.ctx.log.info(
       `Scene: ${zone} plays ${source?.value}${sent === undefined ? '' : ` at ${sent} dB`}`,
     );
-    return { source: source?.value ?? wanted, volume: sent ?? amp.zones[zone].volume / 10 };
+    const volumeNow = sent ?? amp.zones[zone].volume / 10;
+    return {
+      source: source?.value ?? wanted,
+      ...(Number.isFinite(volumeNow) ? { volume: volumeNow } : {}),
+    };
   } catch (err) {
     throw failureOf(err);
   }

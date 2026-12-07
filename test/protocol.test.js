@@ -121,7 +121,17 @@ test('TDAI-1120 / 3400: ON/OFF words, quoted names, no zone', () => {
 test('TDAI-2170: push mark, bitmasks, unquoted names, RoomPerfect commands', () => {
   assert.deepEqual(t2170.parse('!VOL(-300)!'), { kind: 'volume', zone: 'main', value: -300 });
   assert.deepEqual(t2170.parse('!PWR(OFF)!'), { kind: 'power', zone: 'main', value: false });
-  assert.deepEqual(t2170.parse('!SRCENABLED(6277)'), { kind: 'mask', list: 'source', mask: 6277 });
+  // The example of the manual: Focus 1 and Focus 3.
+  assert.deepEqual(t2170.parse('!RPSTATUS(00000101)'), {
+    kind: 'mask',
+    list: 'roomperfect',
+    mask: 0b101,
+  });
+  assert.deepEqual(t2170.parse('!SRCENABLED(000001100010000101)'), {
+    kind: 'mask',
+    list: 'source',
+    mask: 6277,
+  });
   assert.deepEqual(t2170.parse('!SRCNAME(11,HDMI ARC)'), {
     kind: 'item',
     list: 'source',

@@ -16,7 +16,7 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
+node --test test/protocol.test.js         # one file
 node --test --test-name-pattern "plug"    # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
@@ -68,6 +68,17 @@ test/helpers/world.js             fake amplifier + SDK fake Gladys + the app, sh
   received, not on the TCP connect, so a device that accepts and stays silent is not taken as
   connected and loses nothing.
 - Names contain `(`, `)` and `,` (`!SRCNAME(7,"HDMI (ARC)")`): `splitFrame` handles them.
+- TDAI-2170 bitmasks are **strings of bits**, bit 0 rightmost (`!RPSTATUS(00000101)` = Focus 1
+  and 3), not decimal numbers.
+- Names are **UTF-8** (P200: `!RPFOC(2)"FlyttetLæn"`): decoded with a `StringDecoder`.
+- MP: mute reads as on whenever the zone is in standby: ignored then, read again at power on.
+- MP lists arrive in increasing numbers: an entry that does not follow the last one is a push
+  of the current entry, and the current entry is read again after each list.
+- The backoff restarts on the first line received, not on the TCP connect; the liveness
+  check re-sends `!VERB(1)` / `!SUBSCRIBE` (a subscription ends when the power is removed).
+- Widget nudges: never for the volume (live tile), debounced, one per 10 s window with a
+  trailing one (the core keeps the first nudge of each window). Volume pushes (every 100 ms
+  while turning the knob) are published at most every 500 ms.
 - Select options use the entry **names** (numbers shift when the installer reorders sources).
 - The TDAI manuals ask to send ON twice (deep sleep may miss the first characters).
 - Volume: tenths of a dB on the wire; MP -99.9..+24, TDAI -99.9..+12. The cap of the
@@ -88,7 +99,7 @@ test/helpers/world.js             fake amplifier + SDK fake Gladys + the app, sh
   one, `0`/`0` for a feature without a range (text, image...). A missing one
   can pass the publication on a core that does not check it, then fail when
   the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
+  SDK's fake Gladys refuses it on publication, and `test/gladys-rules.test.js`
   checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.

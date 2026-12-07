@@ -133,8 +133,17 @@ const itemEvent = (list, zone, args) => {
   return entry ? { kind: 'item', list, zone, ...entry } : undefined;
 };
 
+/**
+ * A TDAI-2170 bitmask: "a string" of bits, bit 0 the rightmost
+ * (`!RPSTATUS(00000101)` = Focus 1 and 3). A decimal number is accepted too.
+ */
+export function parseMask(args) {
+  const text = String(args ?? '').trim();
+  return /^[01]+$/.test(text) ? parseInt(text, 2) : int(text);
+}
+
 const maskEvent = (list, args) => {
-  const mask = int(args);
+  const mask = parseMask(args);
   return Number.isInteger(mask) && mask >= 0 ? { kind: 'mask', list, mask } : undefined;
 };
 
@@ -215,6 +224,8 @@ const mp = Object.freeze({
     '!ZSRC?',
   ],
   liveness: () => '!POWER?',
+  /** Muted is read as on whenever the zone is in standby (P200, measured). */
+  muteUnreliableInStandby: true,
   power: (zone, on) => [
     zone === ZONE2
       ? on

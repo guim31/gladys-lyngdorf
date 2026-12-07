@@ -11,6 +11,7 @@
 
 import net from 'node:net';
 import { EventEmitter } from 'node:events';
+import { StringDecoder } from 'node:string_decoder';
 import { MAX_LINE } from './protocol.js';
 
 export const DEFAULT_TIMINGS = Object.freeze({
@@ -55,6 +56,7 @@ export class LyngdorfConnection extends EventEmitter {
     this.running = false;
     this.attempt = 0;
     this.buffer = '';
+    this.decoder = new StringDecoder('utf8');
     this.lastReceived = 0;
     this.retryTimer = undefined;
     this.connectTimer = undefined;
@@ -113,6 +115,7 @@ export class LyngdorfConnection extends EventEmitter {
     }
     this.socket = socket;
     this.buffer = '';
+    this.decoder = new StringDecoder('utf8');
     this.connectTimer = this.timers.setTimeout(() => {
       if (!this.open && this.socket === socket) {
         this.failed(new Error('timeout'));
@@ -124,7 +127,6 @@ export class LyngdorfConnection extends EventEmitter {
       }
       this.timers.clearTimeout(this.connectTimer);
       this.open = true;
-      this.attempt = 0;
       this.lastReceived = this.timers.now();
       socket.setNoDelay?.(true);
       // A half-open socket (cable pulled) is closed by the system too.
@@ -154,7 +156,9 @@ export class LyngdorfConnection extends EventEmitter {
 
   receive(chunk) {
     this.lastReceived = this.timers.now();
-    this.buffer += chunk.toString('latin1');
+    // Names are UTF-8 ("FlyttetLæn", P200 measured); the decoder keeps a
+    // character split across two chunks.
+    this.buffer += this.decoder.write(chunk);
     const parts = this.buffer.split(/[\r\n]/);
     this.buffer = parts.pop() ?? '';
     if (this.buffer.length > MAX_BUFFER) {
@@ -163,6 +167,9 @@ export class LyngdorfConnection extends EventEmitter {
     for (const part of parts) {
       const line = part.trim();
       if (line !== '' && line.length <= MAX_LINE) {
+        // The device answers: the backoff starts over (not on the TCP
+        // connect, a port that accepts then closes would be redialled fast).
+        this.attempt = 0;
         this.emit('line', line);
       }
     }
@@ -176,9 +183,11 @@ export class LyngdorfConnection extends EventEmitter {
       this.failed(new Error('silent'));
       return;
     }
-    const line = this.liveness();
-    if (line) {
-      this.send([line]);
+    // The init lines go with each check: a subscription lasts until the
+    // power is removed, and a serial bridge keeps the TCP link meanwhile.
+    const lines = this.liveness();
+    if (lines?.length) {
+      this.send(lines);
     }
   }
 
