@@ -1,77 +1,112 @@
+// The dashboard widget: content within the core vocabulary and budget, the
+// feature it binds exists, every block can be hidden, the buttons act.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { createWorld, until } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const get = async (world, settings, language = 'fr') => {
+  const ack = await world.gladys.fake.widgetGet('amplifier', {
+    settings,
+    language,
+    units: 'metric',
+  });
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  return ack.data.content ?? ack.data;
+};
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
-
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
+test('content: the live volume, power, source, voicing, four buttons, in budget', async () => {
+  const world = await createWorld({ model: 'mp', powered: true });
   try {
-    const content = await getContent();
+    await until(() => world.state('voicing') !== undefined, 'the states');
+    const settings = { device: world.device().external_id };
+    const content = await get(world, settings);
     assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
+    const types = content.components.map((c) => c.type);
+    assert.deepEqual(types, ['text', 'value', 'status', 'button', 'button', 'button', 'button']);
+    // The bound feature exists on the published device.
+    const ids = world.device().features.map((f) => f.external_id);
+    assert.ok(ids.includes(content.components[1].device_feature));
+    const status = content.components[2].items;
+    assert.deepEqual(
+      status.map((i) => [i.label, i.value]),
+      [
+        ['Marche', 'Allumé'],
+        ['Source', 'Blu-ray (UHD)'],
+        ['Voicing', 'Music'],
+        ['RoomPerfect', 'Global'],
+      ],
     );
+    assert.deepEqual(
+      content.components.slice(3).map((c) => c.action.key),
+      ['power_off', 'volume_down', 'volume_up', 'mute'],
+    );
+    // The name given in Gladys.
+    await world.gladys.fake.deviceUpdated({ ...world.device(), name: 'Salon' });
+    assert.equal((await get(world, settings)).components[0].text, 'Salon');
   } finally {
-    simulateLanSession(true);
+    await world.close();
   }
 });
 
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
-  );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
+test('content: every block can be hidden; Zone B has no voicing', async () => {
+  const world = await createWorld({ model: 'mp', powered: true });
+  try {
+    const all = {
+      device: world.device('zone2').external_id,
+      hidden: ['details', 'power_button', 'volume_buttons', 'mute_button'],
+    };
+    const content = await get(world, all, 'en');
+    assert.deepEqual(validateWidgetContent(content), []);
+    assert.deepEqual(
+      content.components.map((c) => c.type),
+      ['text', 'value'],
+    );
+    const zone2 = await get(world, { device: world.device('zone2').external_id }, 'de');
+    assert.deepEqual(
+      zone2.components[2].items.map((i) => i.label),
+      ['Ein/Aus', 'Quelle'],
+    );
+    // No device chosen (or another integration's): an empty state, valid.
+    const empty = await get(world, {});
+    assert.deepEqual(validateWidgetContent(empty), []);
+  } finally {
+    await world.close();
   }
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
+test('buttons: volume step, mute, power; failures in red', async () => {
+  const world = await createWorld({ model: 'tdai', powered: true });
+  try {
+    const { gladys, fake } = world;
+    await until(() => world.state('volume') === -30, 'the volume');
+    const settings = { device: world.device().external_id, volume_step: '5' };
+    let ack = await gladys.fake.widgetAction('amplifier', 'volume_up', {}, { settings });
+    assert.equal(ack.success, true);
+    assert.equal(ack.data.message?.fr ?? ack.data.fr, 'Volume -25 dB');
+    await until(() => fake.state.volume === -250, 'the raised volume');
+    ack = await gladys.fake.widgetAction('amplifier', 'mute', {}, { settings });
+    assert.equal(ack.success, true);
+    await until(() => fake.state.mute === true, 'muted');
+    ack = await gladys.fake.widgetAction('amplifier', 'power_off', {}, { settings });
+    await until(() => world.state('power') === 0, 'standby');
+    // In standby: the volume buttons fail in red.
+    ack = await gladys.fake.widgetAction('amplifier', 'volume_down', {}, { settings });
+    assert.equal(ack.success, false);
+    assert.equal(ack.error.es, 'El amplificador está en reposo: enciéndalo primero.');
+    const content = await get(world, settings, 'en');
+    assert.equal(content.components.find((c) => c.type === 'button').action.key, 'power_on');
+    // Unreachable.
+    await fake.close();
+    await until(() => !world.app.amp.connected, 'the lost link');
+    ack = await gladys.fake.widgetAction('amplifier', 'power_on', {}, { settings });
+    assert.equal(ack.success, false);
+    assert.equal(ack.error.en, 'The amplifier is not connected.');
+    const offline = await get(world, settings, 'en');
+    assert.equal(offline.components[2].items[0].value, 'Unreachable');
+  } finally {
+    world.app.stop();
+    await world.gladys.disconnect();
   }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
-  );
-});
-
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
 });

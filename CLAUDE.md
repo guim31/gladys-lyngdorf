@@ -16,7 +16,7 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
+node --test test/protocol.test.js         # one file
 node --test --test-name-pattern "plug"    # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
@@ -31,18 +31,59 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK client, createApp, shutdown
+src/app.js                        the SDK handlers around one Amplifier (config, publications, commands)
+src/lyngdorf/protocol.js          the three dialects (mp, tdai, tdai2170): lines built and parsed (pure)
+src/lyngdorf/connection.js        persistent TCP connection, line framing, liveness, reconnection
+src/lyngdorf/amplifier.js         zone states, lists read on the device, commands bounded by the cap
+src/devices.js                    amplifier -> Gladys devices and states (pure)
+src/scenes.js                     scene actions (manifest `scene_actions`), trigger keys
+src/widgets.js                    dashboard widget `amplifier`
+src/i18n.js, src/errors.js        texts in en/fr/de/es, ActionFailure (red messages)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
-.github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/fixtures/fakeLyngdorf.js     fake amplifier on TCP, from the manuals (also runnable standalone)
+test/helpers/world.js             fake amplifier + SDK fake Gladys + the app, short timings
 ```
+
+## The Lyngdorf protocol (what the code relies on)
+
+- Sources: the "External Control" manuals of each model, copied (with hardware notes measured
+  on a P200) in [fishloa/lyngdorf](https://github.com/fishloa/lyngdorf) `spec/` and `docs/`.
+- Frames start with `!` and end with CR (the TDAI-2170 wants CR LF). Echoes start with `#`
+  (feedback level 2, unused). Malformed commands are ignored by the device, without error: a
+  command is confirmed only by the push or the read that follows it.
+- Three dialects, chosen by the `model` setting (the device cannot be asked before a dialect is
+  picked): MP (`!POWER(x)`, `!MUTEON`, `!SRC(n)"Name"`, `!RPVOI`, `!RPFOC`, `!AUDMODE`, Zone B
+  `!Z…`/`ZONE2`), TDAI-1120/3400 (`!PWR(ON)`, `!MUTE(ON)`, `!SRCNAME(n,"Name")`, `!VOI`, `!RP`),
+  TDAI-2170 (no `!VERB`: `!SUBSCRIBE` + `!SUBSCRIBEVOL`, pushes end with an extra `!`, lists as
+  bitmasks + `!SRCNAME(n)?`, unquoted names, RoomPerfect by `!RPBP` / `!RPFOC(n)` / `!RPGLOB`).
+- **MP: `!SRC(n)"Name"` is both a list entry and the report of the current source.** The
+  amplifier counts entries after `!SRCCOUNT(N)`; anything outside a count is the current one.
+- **Standby discards writes silently** (P200 measured: volume, mute, voicing, RoomPerfect, audio
+  mode; mute reads as on). Only `!SRC(n)` wakes the zone. The integration refuses those
+  writes in standby instead of showing a value that would not apply.
+- "Connected" means **answering**: the full reading (lists, states) is sent on the first line
+  received, not on the TCP connect, so a device that accepts and stays silent is not taken as
+  connected and loses nothing.
+- Names contain `(`, `)` and `,` (`!SRCNAME(7,"HDMI (ARC)")`): `splitFrame` handles them.
+- TDAI-2170 bitmasks are **strings of bits**, bit 0 rightmost (`!RPSTATUS(00000101)` = Focus 1
+  and 3), not decimal numbers.
+- Names are **UTF-8** (P200: `!RPFOC(2)"FlyttetLæn"`): decoded with a `StringDecoder`.
+- MP: mute reads as on whenever the zone is in standby: ignored then, read again at power on.
+- MP lists arrive in increasing numbers: an entry that does not follow the last one is a push
+  of the current entry, and the current entry is read again after each list.
+- The backoff restarts on the first line received, not on the TCP connect; the liveness
+  check re-sends `!VERB(1)` / `!SUBSCRIBE` (a subscription ends when the power is removed).
+- Widget nudges: never for the volume (live tile), debounced, one per 10 s window with a
+  trailing one (the core keeps the first nudge of each window). Volume pushes (every 100 ms
+  while turning the knob) are published at most every 500 ms.
+- Select options use the entry **names** (numbers shift when the installer reorders sources).
+- The TDAI manuals ask to send ON twice (deep sleep may miss the first characters).
+- Volume: tenths of a dB on the wire; MP -99.9..+24, TDAI -99.9..+12. The cap of the
+  configuration bounds every command and the slider maximum (a new cap may need
+  "Update" in Discovery for the slider).
 
 ## Rules
 
@@ -58,7 +99,7 @@ test/                             node --test, against the SDK's fake Gladys (in
   one, `0`/`0` for a feature without a range (text, image...). A missing one
   can pass the publication on a core that does not check it, then fail when
   the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
+  SDK's fake Gladys refuses it on publication, and `test/gladys-rules.test.js`
   checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.

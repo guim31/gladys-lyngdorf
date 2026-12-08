@@ -1,177 +1,598 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Lyngdorf",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Lyngdorf MP processors and TDAI amplifiers, local: power, volume, source, voicing.",
+    "fr": "Processeurs MP et amplis TDAI Lyngdorf en local : marche, volume, source, voicing.",
+    "de": "Lyngdorf MP-Prozessoren und TDAI-Verstärker lokal: Ein/Aus, Lautstärke, Quelle, Voicing.",
+    "es": "Procesadores MP y amplificadores TDAI Lyngdorf en local: encendido, volumen, fuente, voicing."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-lyngdorf:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-lyngdorf/main/cover.png",
+  "categories": ["multimedia"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your amplifier",
+        "fr": "Votre amplificateur",
+        "de": "Dein Verstärker",
+        "es": "Su amplificador"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration talks to the amplifier over the local network (TCP port 84). Keep it in network standby, not deep sleep, so it can be turned on from Gladys.",
+        "fr": "L'intégration dialogue avec l'amplificateur sur le réseau local (port TCP 84). Laissez-le en veille réseau, pas en veille profonde, pour l'allumer depuis Gladys.",
+        "de": "Die Integration spricht über das lokale Netzwerk (TCP-Port 84) mit dem Verstärker. Lass ihn im Netzwerk-Standby, nicht im Tiefschlaf, damit Gladys ihn einschalten kann.",
+        "es": "La integración se comunica con el amplificador por la red local (puerto TCP 84). Déjelo en reposo de red, no en reposo profundo, para poder encenderlo desde Gladys."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://lyngdorf.steinwaylyngdorf.com/all-downloads/",
+          "label": {
+            "en": "Lyngdorf manuals",
+            "fr": "Manuels Lyngdorf",
+            "de": "Lyngdorf-Handbücher",
+            "es": "Manuales de Lyngdorf"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "key": "host",
+      "type": "string",
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "label": {
+        "en": "IP address",
+        "fr": "Adresse IP",
+        "de": "IP-Adresse",
+        "es": "Dirección IP"
+      },
+      "description": {
+        "en": "Shown on the amplifier (INFO button of the remote). Give it a fixed address in your router.",
+        "fr": "Affichée par l'amplificateur (touche INFO de la télécommande). Fixez-la dans votre box.",
+        "de": "Wird am Verstärker angezeigt (INFO-Taste der Fernbedienung). Lege sie im Router fest.",
+        "es": "Se muestra en el amplificador (botón INFO del mando). Fíjela en su router."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.50",
+        "fr": "ex. 192.168.1.50",
+        "de": "z. B. 192.168.1.50",
+        "es": "p. ej. 192.168.1.50"
+      }
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "model",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
+      "required": true,
+      "default": "mp",
+      "label": {
+        "en": "Model",
+        "fr": "Modèle",
+        "de": "Modell",
+        "es": "Modelo"
+      },
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "mp",
+          "label": {
+            "en": "MP-40, MP-50, MP-60 (and P100, P200, P300)",
+            "fr": "MP-40, MP-50, MP-60 (et P100, P200, P300)",
+            "de": "MP-40, MP-50, MP-60 (und P100, P200, P300)",
+            "es": "MP-40, MP-50, MP-60 (y P100, P200, P300)"
+          }
+        },
+        {
+          "value": "tdai",
+          "label": {
+            "en": "TDAI-1120, TDAI-3400",
+            "fr": "TDAI-1120, TDAI-3400",
+            "de": "TDAI-1120, TDAI-3400",
+            "es": "TDAI-1120, TDAI-3400"
+          }
+        },
+        {
+          "value": "tdai2170",
+          "label": {
+            "en": "TDAI-2170 (serial-to-IP bridge)",
+            "fr": "TDAI-2170 (passerelle série-IP)",
+            "de": "TDAI-2170 (Seriell-IP-Brücke)",
+            "es": "TDAI-2170 (pasarela serie-IP)"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
+      "key": "max_volume",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+      "required": true,
+      "default": -10,
+      "min": -60,
+      "max": 24,
+      "label": {
+        "en": "Maximum volume (dB)",
+        "fr": "Volume maximal (dB)",
+        "de": "Maximale Lautstärke (dB)",
+        "es": "Volumen máximo (dB)"
       },
+      "description": {
+        "en": "Gladys never sets a higher volume. The slider stops there too.",
+        "fr": "Gladys ne règle jamais un volume plus fort. Le curseur s'arrête là aussi.",
+        "de": "Gladys stellt nie eine höhere Lautstärke ein. Auch der Schieberegler endet dort.",
+        "es": "Gladys nunca ajusta un volumen más alto. El control deslizante también termina ahí."
+      }
+    },
+    {
+      "key": "port",
+      "type": "number",
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 84,
+      "min": 1,
+      "max": 65535,
+      "label": {
+        "en": "TCP port",
+        "fr": "Port TCP",
+        "de": "TCP-Port",
+        "es": "Puerto TCP"
+      },
+      "description": {
+        "en": "84 on every Lyngdorf. Change it only for a serial-to-IP bridge.",
+        "fr": "84 sur tous les Lyngdorf. À changer seulement pour une passerelle série-IP.",
+        "de": "84 bei jedem Lyngdorf. Nur für eine Seriell-IP-Brücke ändern.",
+        "es": "84 en todos los Lyngdorf. Cámbielo solo para una pasarela serie-IP."
+      }
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "required": false,
+      "default": "fr",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms des fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de las funciones"
+      },
+      "description": {
+        "en": "Names given when a device is added, and language of the scene messages.",
+        "fr": "Noms donnés à l'ajout d'un appareil, et langue des messages des scènes.",
+        "de": "Namen beim Hinzufügen eines Geräts und Sprache der Szenen-Meldungen.",
+        "es": "Nombres dados al añadir un dispositivo e idioma de los mensajes de escenas."
+      },
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "check_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 15
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "connection_changed",
+      "label": {
+        "en": "Lyngdorf: connection lost or restored",
+        "fr": "Lyngdorf : connexion perdue ou rétablie",
+        "de": "Lyngdorf: Verbindung verloren oder wiederhergestellt",
+        "es": "Lyngdorf: conexión perdida o restablecida"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The amplifier left the network for a minute, or came back.",
+        "fr": "L'amplificateur a quitté le réseau depuis une minute, ou il est revenu.",
+        "de": "Der Verstärker ist seit einer Minute nicht im Netzwerk, oder wieder da.",
+        "es": "El amplificador dejó la red hace un minuto, o ha vuelto."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "status",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "required": false,
+          "label": {
+            "en": "Event",
+            "fr": "Événement",
+            "de": "Ereignis",
+            "es": "Evento"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "lost",
+              "label": {
+                "en": "Connection lost",
+                "fr": "Connexion perdue",
+                "de": "Verbindung verloren",
+                "es": "Conexión perdida"
+              }
+            },
+            {
+              "value": "restored",
+              "label": {
+                "en": "Connection restored",
+                "fr": "Connexion rétablie",
+                "de": "Verbindung wiederhergestellt",
+                "es": "Conexión restablecida"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "status",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Event (lost or restored)",
+            "fr": "Événement (lost ou restored)",
+            "de": "Ereignis (lost oder restored)",
+            "es": "Evento (lost o restored)"
+          }
+        },
+        {
+          "key": "model",
+          "type": "string",
+          "label": {
+            "en": "Model",
+            "fr": "Modèle",
+            "de": "Modell",
+            "es": "Modelo"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "play_source",
+      "label": {
+        "en": "Lyngdorf: play a source",
+        "fr": "Lyngdorf : écouter une source",
+        "de": "Lyngdorf: Quelle wiedergeben",
+        "es": "Lyngdorf: reproducir una fuente"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Turns the zone on if needed, selects the source by its name, then sets the volume.",
+        "fr": "Allume la zone si besoin, choisit la source par son nom, puis règle le volume.",
+        "de": "Schaltet die Zone bei Bedarf ein, wählt die Quelle nach Namen und stellt die Lautstärke ein.",
+        "es": "Enciende la zona si es necesario, elige la fuente por su nombre y ajusta el volumen."
+      },
+      "timeout_seconds": 40,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "required": true,
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          },
+          "description": {
+            "en": "The main zone or Zone B of the amplifier.",
+            "fr": "La zone principale ou la zone B de l'amplificateur.",
+            "de": "Die Hauptzone oder Zone B des Verstärkers.",
+            "es": "La zona principal o la zona B del amplificador."
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Source name",
+            "fr": "Nom de la source",
+            "de": "Name der Quelle",
+            "es": "Nombre de la fuente"
+          },
+          "description": {
+            "en": "As shown on the amplifier (case does not matter).",
+            "fr": "Tel qu'affiché par l'amplificateur (sans tenir compte des majuscules).",
+            "de": "Wie am Verstärker angezeigt (Groß-/Kleinschreibung egal).",
+            "es": "Tal como aparece en el amplificador (sin importar mayúsculas)."
+          },
+          "placeholder": {
+            "en": "e.g. Spotify",
+            "fr": "ex. Spotify",
+            "de": "z. B. Spotify",
+            "es": "p. ej. Spotify"
+          }
+        },
+        {
+          "key": "volume",
+          "type": "number",
+          "required": false,
+          "min": -80,
+          "max": 24,
+          "label": {
+            "en": "Volume (dB, optional)",
+            "fr": "Volume (dB, facultatif)",
+            "de": "Lautstärke (dB, optional)",
+            "es": "Volumen (dB, opcional)"
+          },
+          "description": {
+            "en": "Bounded by the maximum volume of the configuration.",
+            "fr": "Borné par le volume maximal de la configuration.",
+            "de": "Begrenzt durch die maximale Lautstärke der Konfiguration.",
+            "es": "Limitado por el volumen máximo de la configuración."
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Source",
+            "fr": "Source",
+            "de": "Quelle",
+            "es": "Fuente"
+          }
+        },
+        {
+          "key": "volume",
+          "type": "number",
+          "label": {
+            "en": "Volume (dB)",
+            "fr": "Volume (dB)",
+            "de": "Lautstärke (dB)",
+            "es": "Volumen (dB)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_volume",
+      "label": {
+        "en": "Lyngdorf: change the volume",
+        "fr": "Lyngdorf : changer le volume",
+        "de": "Lyngdorf: Lautstärke ändern",
+        "es": "Lyngdorf: cambiar el volumen"
+      },
+      "description": {
+        "en": "Raises or lowers the volume by a number of dB from the current one.",
+        "fr": "Monte ou baisse le volume de quelques dB par rapport au volume actuel.",
+        "de": "Erhöht oder senkt die aktuelle Lautstärke um einige dB.",
+        "es": "Sube o baja el volumen actual unos dB."
+      },
+      "timeout_seconds": 10,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          },
+          "description": {
+            "en": "The main zone or Zone B of the amplifier.",
+            "fr": "La zone principale ou la zone B de l'amplificateur.",
+            "de": "Die Hauptzone oder Zone B des Verstärkers.",
+            "es": "La zona principal o la zona B del amplificador."
+          }
+        },
+        {
+          "key": "step",
+          "type": "number",
+          "required": true,
+          "default": -3,
+          "min": -20,
+          "max": 20,
+          "label": {
+            "en": "Change (dB)",
+            "fr": "Variation (dB)",
+            "de": "Änderung (dB)",
+            "es": "Variación (dB)"
+          },
+          "description": {
+            "en": "Negative to lower, e.g. -6. Bounded by the maximum volume.",
+            "fr": "Négatif pour baisser, ex. -6. Borné par le volume maximal.",
+            "de": "Negativ zum Senken, z. B. -6. Begrenzt durch die maximale Lautstärke.",
+            "es": "Negativo para bajar, p. ej. -6. Limitado por el volumen máximo."
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "key": "volume",
+          "type": "number",
+          "label": {
+            "en": "Volume (dB)",
+            "fr": "Volume (dB)",
+            "de": "Lautstärke (dB)",
+            "es": "Volumen (dB)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "amplifier",
+      "label": {
+        "en": "Lyngdorf amplifier",
+        "fr": "Ampli Lyngdorf",
+        "de": "Lyngdorf-Verstärker",
+        "es": "Amplificador Lyngdorf"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Volume, power, source and voicing of a zone, with power, volume and mute buttons.",
+        "fr": "Volume, marche, source et voicing d'une zone, avec boutons marche, volume et sourdine.",
+        "de": "Lautstärke, Ein/Aus, Quelle und Voicing einer Zone, mit Tasten für Ein/Aus, Lautstärke, Stumm.",
+        "es": "Volumen, encendido, fuente y voicing de una zona, con botones de encendido, volumen y silencio."
+      },
+      "icon": "speaker",
+      "action_timeout_seconds": 15,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          },
+          "description": {
+            "en": "The main zone or Zone B of the amplifier.",
+            "fr": "La zone principale ou la zone B de l'amplificateur.",
+            "de": "Die Hauptzone oder Zone B des Verstärkers.",
+            "es": "La zona principal o la zona B del amplificador."
+          }
+        },
+        {
+          "key": "volume_step",
+          "type": "select",
+          "required": false,
+          "default": "2",
+          "label": {
+            "en": "Volume step",
+            "fr": "Pas du volume",
+            "de": "Lautstärke-Schritt",
+            "es": "Paso de volumen"
+          },
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "1 dB",
+                "fr": "1 dB",
+                "de": "1 dB",
+                "es": "1 dB"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "2 dB",
+                "fr": "2 dB",
+                "de": "2 dB",
+                "es": "2 dB"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "3 dB",
+                "fr": "3 dB",
+                "de": "3 dB",
+                "es": "3 dB"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "en": "5 dB",
+                "fr": "5 dB",
+                "de": "5 dB",
+                "es": "5 dB"
+              }
+            }
+          ]
+        },
+        {
+          "key": "hidden",
+          "type": "multi_select",
+          "required": false,
+          "label": {
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
+          },
+          "options": [
+            {
+              "value": "details",
+              "label": {
+                "en": "Power, source and voicing",
+                "fr": "Marche, source et voicing",
+                "de": "Ein/Aus, Quelle und Voicing",
+                "es": "Encendido, fuente y voicing"
+              }
+            },
+            {
+              "value": "power_button",
+              "label": {
+                "en": "Power button",
+                "fr": "Bouton marche",
+                "de": "Ein/Aus-Taste",
+                "es": "Botón de encendido"
+              }
+            },
+            {
+              "value": "volume_buttons",
+              "label": {
+                "en": "Volume buttons",
+                "fr": "Boutons du volume",
+                "de": "Lautstärke-Tasten",
+                "es": "Botones de volumen"
+              }
+            },
+            {
+              "value": "mute_button",
+              "label": {
+                "en": "Mute button",
+                "fr": "Bouton sourdine",
+                "de": "Stumm-Taste",
+                "es": "Botón de silencio"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
