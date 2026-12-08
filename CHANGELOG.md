@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
 ### Added
 
 - Control of Lyngdorf MP-40, MP-50, MP-60 processors (and Steinway Lyngdorf P100, P200,
@@ -24,3 +26,6 @@ the notes of the version's GitHub Release.
 - Scene actions "play a source" (turns on, selects by name, sets the volume) and "change the
   volume", scene trigger "connection lost or restored".
 - "Test the connection" action. English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-lyngdorf/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-lyngdorf/releases/tag/v1.0.0
